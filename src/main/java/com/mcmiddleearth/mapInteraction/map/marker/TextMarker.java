@@ -5,7 +5,6 @@ import com.mcmiddleearth.mapInteraction.map.Position;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.TextDisplay;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -18,10 +17,10 @@ public abstract class TextMarker extends PositionMarker {
 
     public TextMarker(Map map, Position position) {
         super(map, position);
-        entity = (TextDisplay) map.getCenter().getWorld()
-                .spawnEntity(new Location(map.getCenter().getWorld(),getPosition().getWorldX(),
+        entity = map.getCenter().getWorld()
+                .spawn(new Location(map.getCenter().getWorld(),getPosition().getWorldX(),
                         map.getCenter().getY()+1,
-                        getPosition().getWorldZ()), EntityType.TEXT_DISPLAY);
+                        getPosition().getWorldZ()), TextDisplay.class, spawned -> spawned.setPersistent(false));
         entity.setBillboard(Display.Billboard.CENTER);
         entity.text(getText());
         float size = 0.5f;
