@@ -4,7 +4,6 @@ import com.mcmiddleearth.mapInteraction.map.Map;
 import com.mcmiddleearth.mapInteraction.map.Position;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -16,10 +15,10 @@ public class ItemMarker extends PositionMarker {
 
     public ItemMarker(Map map, Position position, ItemStack item, Transformation transformation) {
         super(map, position);
-        entity = (ItemDisplay) map.getCenter().getWorld()
-                .spawnEntity(new Location(map.getCenter().getWorld(),getPosition().getWorldX(),
+        entity = map.getCenter().getWorld()
+                .spawn(new Location(map.getCenter().getWorld(),getPosition().getWorldX(),
                         map.getCenter().getY()+0.01,
-                        getPosition().getWorldZ()), EntityType.ITEM_DISPLAY);
+                        getPosition().getWorldZ()), ItemDisplay.class, spawned -> spawned.setPersistent(false));
         entity.setItemStack(item);
         entity.setTransformation(transformation);
         entity.setVisibleByDefault(false);

@@ -78,9 +78,9 @@ public class MapDisplay implements Listener {
                             map.getCenter().getY() + 1,
                             position.getWorldZ());
                     if (entity == null) {
-                        entity = (TextDisplay) player.getWorld()
-                                .spawnEntity(entityPosition,
-                                        EntityType.TEXT_DISPLAY);
+                        entity = player.getWorld()
+                                .spawn(entityPosition,
+                                        TextDisplay.class, spawned -> spawned.setPersistent(false));
                         coordEntities.put(player, entity);
                         entity.setShadowed(true);
                         entity.setBillboard(Display.Billboard.CENTER);

@@ -5,7 +5,6 @@ import com.ticxo.modelengine.api.ModelEngineAPI;
 import com.ticxo.modelengine.api.model.ActiveModel;
 import com.ticxo.modelengine.api.model.ModeledEntity;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 
@@ -17,8 +16,8 @@ public class ModelMarker implements Marker {
     Runnable handler;
 
     public ModelMarker(Interaction entity, String model, Transformation.Rotation rotation, Runnable handler) {
-        this.entity = (Interaction) entity.getWorld()
-                .spawnEntity(entity.getLocation(), EntityType.INTERACTION);
+        this.entity = entity.getWorld().spawn(entity.getLocation(), Interaction.class,
+                spawned -> spawned.setPersistent(false));
         this.entity.setInteractionWidth(entity.getInteractionWidth());
         this.entity.setInteractionHeight(entity.getInteractionHeight());
         switch(rotation) {

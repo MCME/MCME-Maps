@@ -332,8 +332,8 @@ public class Map {
         if(previousMarker != null) {
             previousMarker.remove();
         }
-        if(nextMarker != null) {
-            nextMarker.remove();
+        if(activationMarker != null) {
+            activationMarker.remove();
         }
     }
 
@@ -453,28 +453,23 @@ public class Map {
     }
 
     public boolean isInside(Chunk chunk) {
-        if(chunk.getWorld().equals(center.getWorld())) {
-            for(Chunk search: getChunkList()) {
-                if(search.getChunkKey() == chunk.getChunkKey()) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return chunk.getWorld().equals(center.getWorld())
+                && getChunkKeys().contains(chunk.getChunkKey());
     }
 
+    /**
+     * Only looks, never loads: Location.getChunk() would load the chunk on the main thread,
+     * and this runs every 40 ticks while the map is unloaded.
+     */
     public boolean areAllChunksLoaded() {
-        Location min = center.clone();
-        min.setX(xWorldMin);
-        min.setZ(zWorldMin);
-        Location max = center.clone();
-        max.setX(xWorldMax);
-        max.setZ(zWorldMax);
-        Chunk minChunk = min.getChunk();
-        Chunk maxChunk = max.getChunk();
-        for(int i = minChunk.getX() - 1; i <= maxChunk.getX() + 1; i++) {
-            for(int j = minChunk.getZ() - 1; j <= maxChunk.getZ() + 1; j++) {
-                if (!min.getWorld().isChunkLoaded(i, j)) {
+        World world = center.getWorld();
+        int minX = Location.locToBlock(Math.min(xWorldMin, xWorldMax)) >> 4;
+        int maxX = Location.locToBlock(Math.max(xWorldMin, xWorldMax)) >> 4;
+        int minZ = Location.locToBlock(Math.min(zWorldMin, zWorldMax)) >> 4;
+        int maxZ = Location.locToBlock(Math.max(zWorldMin, zWorldMax)) >> 4;
+        for(int x = minX - 1; x <= maxX + 1; x++) {
+            for(int z = minZ - 1; z <= maxZ + 1; z++) {
+                if(!world.isChunkLoaded(x, z)) {
                     return false;
                 }
             }
@@ -482,12 +477,12 @@ public class Map {
         return true;
     }
 
-    private Set<Chunk> getChunkList() {
-        Set<Chunk> result = new HashSet<>();
-        if(center != null) result.add(center.getChunk());
-        if(activationEntity != null) result.add(activationEntity.getChunk());
-        if(nextPageEntity != null) result.add(nextPageEntity.getChunk());
-        if(previousPageEntity != null) result.add(previousPageEntity.getChunk());
+    private Set<Long> getChunkKeys() {
+        Set<Long> result = new HashSet<>();
+        result.add(Chunk.getChunkKey(center));
+        if(activationEntity != null) result.add(Chunk.getChunkKey(activationEntity.getLocation()));
+        if(nextPageEntity != null) result.add(Chunk.getChunkKey(nextPageEntity.getLocation()));
+        if(previousPageEntity != null) result.add(Chunk.getChunkKey(previousPageEntity.getLocation()));
         return result;
     }
 
