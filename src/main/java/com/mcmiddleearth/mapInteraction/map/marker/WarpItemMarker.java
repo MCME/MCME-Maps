@@ -46,7 +46,7 @@ public class WarpItemMarker extends ItemMarker {
                     .append(Component.newline())
                     .append(Component.text("Click "))
                     .append(Component.text("here ").color(NamedTextColor.GREEN).decorate(TextDecoration.BOLD)
-                                                         .clickEvent(ClickEvent.runCommand("/hub")))
+                                                         .clickEvent(ClickEvent.runCommand("/hub return")))
                     .append(Component.text("to teleport back to the MCME hub.").color(NamedTextColor.AQUA)));
     }
 
