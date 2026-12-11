@@ -56,8 +56,31 @@ class MapPlacesTest {
         assertNotNull(marker);
         marker.handleInteract(nicky);
 
-        List<String> teleport = connectMessage(book.server.pluginMessages(nicky).getFirst(), 5);
+        List<String> teleport = connectMessage(book.server.pluginMessages(nicky).getLast(), 5);
         assertEquals(List.of("tppos", "middleearth", "Nicky", "rohan", "700.5;60.0;800.25;-90.0;10.0"), teleport);
+    }
+
+    @Test
+    void theWayBackIsSentBeforeThePlayerLeaves() throws IOException {
+        WarpFiles.warp(folder, "rivendell.yml", "Rivendell", "PUBLIC", "world: world, x: 200, y: 60, z: 300");
+        TestBook book = new TestBook(folder);
+        Player nicky = book.server.player("Nicky");
+        book.map.loadMap();
+        book.map.loadPage(0);
+
+        book.map.getMarker(new Position(book.map).setMapPosition(200, 300)).handleInteract(nicky);
+
+        List<String> kinds = book.server.pluginMessages(nicky).stream()
+                .map(message -> {
+                    try {
+                        return connectMessage(message, 1).getFirst();
+                    } catch (IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }).toList();
+        assertEquals(List.of("title", "message", "tppos"), kinds);
+        // Nothing in chat on the hub: the player would not see it under the join messages.
+        assertEquals(List.of(), book.server.chat(nicky));
     }
 
     /** The first strings of a message to MCME-Connect: its kind, then its fields. */

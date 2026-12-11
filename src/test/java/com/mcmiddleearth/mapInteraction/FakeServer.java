@@ -75,6 +75,7 @@ public final class FakeServer {
     private final Set<Long> loadedChunks = new HashSet<>();
     private final List<Task> tasks = new ArrayList<>();
     private final Map<Player, List<byte[]>> pluginMessages = new HashMap<>();
+    private final Map<Player, List<String>> chat = new HashMap<>();
     private final World world;
     private final BukkitScheduler scheduler;
     private int forcedChunkLoads;
@@ -132,6 +133,7 @@ public final class FakeServer {
         UUID id = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         Location standing = new Location(world, 869.5, -29, 532.5, 90, 20);
         List<byte[]> messages = new ArrayList<>();
+        List<String> said = new ArrayList<>();
         Player player = proxy(Player.class, (p, m, a) -> switch (m.getName()) {
             case "getName" -> name;
             case "getUniqueId" -> id;
@@ -143,10 +145,22 @@ public final class FakeServer {
                 messages.add((byte[]) a[2]);
                 yield null;
             }
+            case "sendMessage" -> {
+                said.add(a[0] instanceof net.kyori.adventure.text.Component component
+                        ? net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(component)
+                        : String.valueOf(a[0]));
+                yield null;
+            }
             default -> null;
         });
         pluginMessages.put(player, messages);
+        chat.put(player, said);
         return player;
+    }
+
+    /** Chat messages the plugin sent straight to this player, as plain text. */
+    public List<String> chat(Player player) {
+        return chat.get(player);
     }
 
     /** What the plugin sent through this player to the proxy, such as MCME-Connect's teleports. */

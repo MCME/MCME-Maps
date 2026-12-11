@@ -1,13 +1,11 @@
 package com.mcmiddleearth.mapInteraction.map.marker;
 
 import com.mcmiddleearth.connect.util.ConnectUtil;
+import com.mcmiddleearth.mapInteraction.map.BookContext;
 import com.mcmiddleearth.mapInteraction.map.Map;
 import com.mcmiddleearth.mapInteraction.map.Position;
+import com.mcmiddleearth.mapInteraction.message.ReturnMessage;
 import com.mcmiddleearth.mapInteraction.place.Place;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.ItemDisplay;
@@ -42,17 +40,13 @@ public class WarpItemMarker extends ItemMarker {
 
     @Override
     public void handleInteract(Player player) {
+        // The way back goes ahead to the proxy first; it shows on the other server after a delay,
+        // below the join messages. A chat line sent here would be buried by them.
+        BookContext context = getMap().getContext();
+        ReturnMessage.send(player, place, context.titleDelay(), context.chatDelay());
         // MCME-Connect only sends the numbers of the location; the world goes by name.
         ConnectUtil.teleportPlayer(player, place.server(), place.world(),
                 new Location(null, place.x(), place.y(), place.z(), place.yaw(), place.pitch()));
-        player.sendMessage(Component.text("Welcome to '").color(NamedTextColor.AQUA)
-                   . append(Component.text(place.name()).color(NamedTextColor.GREEN))
-                    .append(Component.text("', "+player.getName()+".").color(NamedTextColor.AQUA))
-                    .append(Component.newline())
-                    .append(Component.text("Click "))
-                    .append(Component.text("here ").color(NamedTextColor.GREEN).decorate(TextDecoration.BOLD)
-                                                         .clickEvent(ClickEvent.runCommand("/hub return")))
-                    .append(Component.text("to teleport back to the MCME hub.").color(NamedTextColor.AQUA)));
     }
 
     @Override
