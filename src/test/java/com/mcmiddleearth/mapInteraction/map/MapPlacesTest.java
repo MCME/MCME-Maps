@@ -37,7 +37,10 @@ class MapPlacesTest {
         TestBook book = new TestBook(folder);
         book.map.loadMap();
 
-        book.map.loadPage(0);
+        Player nicky = book.server.player("Nicky");
+        book.server.setNear(nicky);
+        book.map.open(nicky);
+        book.server.tick(70);
 
         assertEquals(1, shown(book, "ItemDisplay"));   // Rivendell; Helms Deep has no warp
         assertEquals(1, shown(book, "TextDisplay"));   // the link to page Two
@@ -50,7 +53,9 @@ class MapPlacesTest {
         TestBook book = new TestBook(folder);
         Player nicky = book.server.player("Nicky");
         book.map.loadMap();
-        book.map.loadPage(0);
+        book.server.setNear(nicky);
+        book.map.open(nicky);
+        book.server.tick(70);
 
         var marker = book.map.getMarker(new Position(book.map).setMapPosition(700.5, 800.25));
         assertNotNull(marker);
@@ -66,7 +71,9 @@ class MapPlacesTest {
         TestBook book = new TestBook(folder);
         Player nicky = book.server.player("Nicky");
         book.map.loadMap();
-        book.map.loadPage(0);
+        book.server.setNear(nicky);
+        book.map.open(nicky);
+        book.server.tick(70);
 
         book.map.getMarker(new Position(book.map).setMapPosition(200, 300)).handleInteract(nicky);
 

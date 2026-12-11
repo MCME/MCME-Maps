@@ -52,6 +52,18 @@ public class Map {
 
     private MapDisplay listener;
 
+    /** Ticks the opening animation takes before the map lies flat and markers can show on it. */
+    private static final int UNFOLD_TICKS = 70;
+    /** Ticks to wait after a failed load before the next try. */
+    private static final int RETRY_TICKS = 1200;
+
+    /** Raised at every page change, close and unload; a task waiting to place markers checks it. */
+    private int generation;
+    /** The server tick at which the opened map lies flat. */
+    private int unfoldedAt;
+    /** No new load before this server tick, after a failed one. */
+    private int retryAt = Integer.MIN_VALUE;
+
     public Map(String name, ConfigurationSection mapConfig, ConfigurationSection worldConfig, BookContext context) {
         loaded = false;
         this.name = name;
@@ -102,8 +114,12 @@ public class Map {
     public void loadMap() {
         context.refreshPlaces().run();
         ConfigurationSection activationSection = worldConfig.getConfigurationSection("activation_coordinates");
-        if (activationSection != null) {
-
+        if (activationSection == null) {
+            retryAt = Bukkit.getCurrentTick() + RETRY_TICKS;
+            context.error().accept("Invalid map configuration of " + name + ": no activation_coordinates.", null);
+            return;
+        }
+        try {
             double xSize = xWorldMax - xWorldMin;
             double zSize = zWorldMax - zWorldMin;
 
@@ -144,146 +160,188 @@ public class Map {
             listener = new MapDisplay(this);
             Bukkit.getPluginManager().registerEvents(listener, MapsPlugin.getInstance());
 
+            // Closing used to run every second and set this pose; now it runs once, so loading sets it.
+            showClosed();
             loaded = true;
-        } else {
-            context.error().accept("Invalid map configuration of " + name + ": no activation_coordinates.", null);
+        } catch (RuntimeException e) {
+            // Remove what was placed, instead of trying again every 2 seconds and adding more each time.
+            unloadMap();
+            retryAt = Bukkit.getCurrentTick() + RETRY_TICKS;
+            context.error().accept("Could not load the map " + name + ". What was placed is removed; next try in "
+                    + RETRY_TICKS / 20 + " seconds.", e);
         }
     }
 
-    private void nextPage() {
-        getMapAnimationModel().getAnimationHandler().forceStopAnimation("page" + (currentPage));
-        currentPage++;
-        if (currentPage > getPages().size() - 1) {
-            currentPage = 0;
-        }
-        loadPage(currentPage);
-        getMapAnimationModel().getAnimationHandler().playAnimation("page" + (currentPage), 0, 2, 1, true);
+    /** False for a while after loading failed, so that a broken model is not tried every 2 seconds. */
+    public boolean mayTryLoading() {
+        return Bukkit.getCurrentTick() >= retryAt;
     }
 
-    private void previousPage() {
-        getMapAnimationModel().getAnimationHandler().forceStopAnimation("page" + (currentPage));
-        currentPage--;
-        if (currentPage < 0) {
-            currentPage = getPages().size() - 1;
+    /** Opens the closed book at its first page. The markers show once the map has unfolded. */
+    public void open(Player player) {
+        if (currentPage >= 0) {
+            return;
         }
-        loadPage(currentPage);
-        getMapAnimationModel().getAnimationHandler().playAnimation("page" + (currentPage), 0, 2, 1, true);
-    }
-
-    public void loadPage(String name) {
-        int pageNo = pages.indexOf(name);
-        if(pageNo >= 0) {
-            loadPage(pageNo);
-        }
-    }
-
-    public void loadPage(int page) {
-        if(page >= 0 && page < pages.size()) {
-            clearPage();
-            String pageName = pages.get(page);
-            currentPage = page;
-
-            ConfigurationSection pagesConfig = mapConfig.getConfigurationSection("pages");
-            assert pagesConfig != null;
-            ConfigurationSection pageConfig =  pagesConfig.getConfigurationSection(pageName);
-            assert pageConfig != null;
-            ConfigurationSection mapSection = pageConfig.getConfigurationSection("map_coordinates");
-            assert mapSection != null;
-            ConfigurationSection mapPos1 = mapSection.getConfigurationSection("pos1");
-            ConfigurationSection mapPos2 = mapSection.getConfigurationSection("pos2");
-
-            assert mapPos1 != null;
-            assert mapPos2 != null;
-            double xMapMin = mapPos1.getDouble("x");
-            double xMapMax = mapPos2.getDouble("x");
-            double zMapMin = mapPos1.getDouble("z");
-            double zMapMax = mapPos2.getDouble("z");
-
-            double xWorldMin = this.xWorldMin;
-            double xWorldMax = this.xWorldMax;
-            double zWorldMin = this.zWorldMin;
-            double zWorldMax = this.zWorldMax;
-
-            ConfigurationSection paddingSection = pageConfig.getConfigurationSection("padding");
-            if (paddingSection != null) {
-
-                xWorldMin = xWorldMin + paddingSection.getDouble("left",0);
-                xWorldMax = xWorldMax - paddingSection.getDouble("right",0);
-                zWorldMin = zWorldMin + paddingSection.getDouble("top",0);
-                zWorldMax = zWorldMax - paddingSection.getDouble("bottom",0);
-            }
-
-            transformation = new Transformation(xMapMin, zMapMin, xMapMax, zMapMax,
-                    xWorldMin, zWorldMin, xWorldMax, zWorldMax, rotation);
-
-            ConfigurationSection linkConfig = pageConfig.getConfigurationSection("links");
-            if(linkConfig != null) {
-                for(String linkTarget : linkConfig.getKeys(false)) {
-                    ConfigurationSection section = linkConfig.getConfigurationSection(linkTarget);
-                    if(section != null) {
-                        int x = section.getInt("x");
-                        int z = section.getInt("z");
-                        double radius = getMarkerRadius(section);
-                        Position  position = new Position(this).setMapPosition(x, z);
-                        TextMarker marker = new PageMarker(this, position, linkTarget);
-                        marker.setRadius(radius);
-                        mapMarkerSet.add(marker);
-                    }
-                }
-            }
-            ConfigurationSection warpSection = pageConfig.getConfigurationSection("warps");
-            if (warpSection != null) {
-                float visualizerRadius = (float) mapConfig.getDouble("warp_visualizer_radius", 0.1);
-                for (String placeName : warpSection.getKeys(false)) {
-                    // Only looks in memory: the places were read in the background when the map loaded.
-                    context.places().find(placeName).ifPresent(place -> {
-                        WarpItemMarker marker = new WarpItemMarker(this, place, context.pinItem().get(),
-                                                                   visualizerRadius);
-                        mapMarkerSet.add(marker);
-                        ConfigurationSection section = warpSection.getConfigurationSection(placeName);
-                        if (section != null) {
-                            marker.setPriority(section.getInt("priority", 0));
-                            marker.setRadius(getMarkerRadius(section));
-                        }
-                    });
-                }
-            }
-        }
-    }
-
-    public void open() {
-        loadPage(0);
+        unfoldedAt = Bukkit.getCurrentTick() + UNFOLD_TICKS;
         mapAnimationModel.getAnimationHandler().playAnimation("open", 0, 2, 1, true);
         activationMarker.open();
         nextMarker.open();
         previousMarker.open();
+        setPage(0);
     }
 
+    /** Turns the open book to a page: the picture and its markers. Does nothing while it is closed. */
+    public void showPage(int page, Player player) {
+        if (currentPage < 0 || page < 0 || page >= pages.size()) {
+            return;
+        }
+        mapAnimationModel.getAnimationHandler().forceStopAnimation("page" + currentPage);
+        setPage(page);
+        mapAnimationModel.getAnimationHandler().playAnimation("page" + page, 0, 2, 1, true);
+    }
+
+    public void showPage(String page, Player player) {
+        int index = pages.indexOf(page);
+        if (index >= 0) {
+            showPage(index, player);
+        }
+    }
+
+    private void nextPage(Player player) {
+        showPage((currentPage + 1) % pages.size(), player);
+    }
+
+    private void previousPage(Player player) {
+        showPage((currentPage + pages.size() - 1) % pages.size(), player);
+    }
+
+    /** Closes the open book. Closing a closed book does nothing. */
     public void close() {
+        if (currentPage < 0) {
+            return;
+        }
+        removeMarkers();
+        currentPage = -1;
+        generation++;
         mapAnimationModel.getAnimationHandler().forceStopAllAnimations();
+        showClosed();
+    }
+
+    private void showClosed() {
         mapAnimationModel.getAnimationHandler().playAnimation("idle", 0, 2, 1, true);
         activationMarker.close();
         nextMarker.close();
         previousMarker.close();
-        clearPage();
     }
+
+    /**
+     * Makes this the current page. Its markers are placed now, or when the map has unfolded; a
+     * page change, close or unload in between makes the waiting task place nothing.
+     */
+    private void setPage(int page) {
+        removeMarkers();
+        currentPage = page;
+        ConfigurationSection pageConfig = Objects.requireNonNull(mapConfig.getConfigurationSection("pages"))
+                .getConfigurationSection(pages.get(page));
+        assert pageConfig != null;
+        transformation = transformationOf(pageConfig);
+        int expected = ++generation;
+        int wait = unfoldedAt - Bukkit.getCurrentTick();
+        if (wait <= 0) {
+            placeMarkers(pageConfig);
+        } else {
+            Bukkit.getScheduler().runTaskLater(MapsPlugin.getPlugin(), () -> {
+                if (generation == expected) {
+                    placeMarkers(pageConfig);
+                }
+            }, wait);
+        }
+    }
+
+    private Transformation transformationOf(ConfigurationSection pageConfig) {
+        ConfigurationSection mapSection = pageConfig.getConfigurationSection("map_coordinates");
+        assert mapSection != null;
+        ConfigurationSection mapPos1 = mapSection.getConfigurationSection("pos1");
+        ConfigurationSection mapPos2 = mapSection.getConfigurationSection("pos2");
+
+        assert mapPos1 != null;
+        assert mapPos2 != null;
+        double xMapMin = mapPos1.getDouble("x");
+        double xMapMax = mapPos2.getDouble("x");
+        double zMapMin = mapPos1.getDouble("z");
+        double zMapMax = mapPos2.getDouble("z");
+
+        double xWorldMin = this.xWorldMin;
+        double xWorldMax = this.xWorldMax;
+        double zWorldMin = this.zWorldMin;
+        double zWorldMax = this.zWorldMax;
+
+        ConfigurationSection paddingSection = pageConfig.getConfigurationSection("padding");
+        if (paddingSection != null) {
+
+            xWorldMin = xWorldMin + paddingSection.getDouble("left",0);
+            xWorldMax = xWorldMax - paddingSection.getDouble("right",0);
+            zWorldMin = zWorldMin + paddingSection.getDouble("top",0);
+            zWorldMax = zWorldMax - paddingSection.getDouble("bottom",0);
+        }
+
+        return new Transformation(xMapMin, zMapMin, xMapMax, zMapMax,
+                xWorldMin, zWorldMin, xWorldMax, zWorldMax, rotation);
+    }
+
+    private void placeMarkers(ConfigurationSection pageConfig) {
+        ConfigurationSection linkConfig = pageConfig.getConfigurationSection("links");
+        if(linkConfig != null) {
+            for(String linkTarget : linkConfig.getKeys(false)) {
+                ConfigurationSection section = linkConfig.getConfigurationSection(linkTarget);
+                if(section != null) {
+                    int x = section.getInt("x");
+                    int z = section.getInt("z");
+                    double radius = getMarkerRadius(section);
+                    Position  position = new Position(this).setMapPosition(x, z);
+                    TextMarker marker = new PageMarker(this, position, linkTarget);
+                    marker.setRadius(radius);
+                    mapMarkerSet.add(marker);
+                }
+            }
+        }
+        ConfigurationSection warpSection = pageConfig.getConfigurationSection("warps");
+        if (warpSection != null) {
+            float visualizerRadius = (float) mapConfig.getDouble("warp_visualizer_radius", 0.1);
+            for (String placeName : warpSection.getKeys(false)) {
+                // Only looks in memory: the places were read in the background when the map loaded.
+                context.places().find(placeName).ifPresent(place -> {
+                    WarpItemMarker marker = new WarpItemMarker(this, place, context.pinItem().get(),
+                                                               visualizerRadius);
+                    mapMarkerSet.add(marker);
+                    ConfigurationSection section = warpSection.getConfigurationSection(placeName);
+                    if (section != null) {
+                        marker.setPriority(section.getInt("priority", 0));
+                        marker.setRadius(getMarkerRadius(section));
+                    }
+                });
+            }
+        }
+    }
+
     private double getMarkerRadius(ConfigurationSection section) {
         return section.getDouble("radius", mapConfig.getDouble("marker_radius", 0.1));
     }
 
-    public void clearPage() {
+    private void removeMarkers() {
         mapMarkerSet.forEach(marker -> {
             if(marker.getEntity() != null) {
                 marker.getEntity().remove();
             }
         });
         mapMarkerSet.clear();
-        currentPage = -1;
     }
 
     public void unloadMap() {
         loaded = false;
-        clearPage();
+        generation++;
+        removeMarkers();
+        currentPage = -1;
         if(mapEntity != null) {
             mapEntity.remove();
         }
@@ -328,6 +386,13 @@ public class Map {
         if(activationMarker != null) {
             activationMarker.remove();
         }
+        // Forget what was removed, so a failed load and the next try start clean.
+        mapEntity = activationEntity = activationModelEntity = previousPageEntity = nextPageEntity = null;
+        previousPageModelEntity = nextPageModelEntity = null;
+        activationMarker = previousMarker = nextMarker = null;
+        mapAnimationEntity = nextAnimationEntity = previousAnimationEntity = null;
+        mapAnimationModel = null;
+        listener = null;
     }
 
     public String getName() {

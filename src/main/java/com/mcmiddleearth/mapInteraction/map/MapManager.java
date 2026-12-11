@@ -25,7 +25,7 @@ public class MapManager {
             @Override
             public void run() {
                 maps.forEach((name, map) -> {
-                    if(!map.isLoaded() && map.areAllChunksLoaded()) {
+                    if(!map.isLoaded() && map.mayTryLoading() && map.areAllChunksLoaded()) {
                         map.loadMap();
                     }
                 });

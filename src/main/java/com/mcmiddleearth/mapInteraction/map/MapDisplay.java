@@ -71,7 +71,7 @@ public class MapDisplay implements Listener {
             } else {
                 hideMarker(player);
             }
-            if (MapsPlugin.getPlugin().isShowCoordinates(player)) {
+            if (map.getContext().showsCoordinates().test(player)) {
                 TextDisplay entity = coordEntities.get(player);
                 if (position != null) {
                     Location entityPosition = new Location(player.getWorld(), position.getWorldX(),
@@ -121,7 +121,7 @@ public class MapDisplay implements Listener {
     @EventHandler
     public void playerLeave(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        Entity entity = coordEntities.get(player);
+        Entity entity = coordEntities.remove(player);
         if(entity != null) {
             entity.remove();
         }

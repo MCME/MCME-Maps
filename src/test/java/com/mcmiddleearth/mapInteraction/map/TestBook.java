@@ -2,6 +2,7 @@ package com.mcmiddleearth.mapInteraction.map;
 
 import com.mcmiddleearth.mapInteraction.FakeServer;
 import com.mcmiddleearth.mapInteraction.place.PlaceStore;
+import org.bukkit.entity.Player;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -9,8 +10,10 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /** The book of {@code book.yml} on a fresh fake server, with what it logs kept in lists. */
 final class TestBook {
@@ -20,6 +23,7 @@ final class TestBook {
     final List<String> errors = new ArrayList<>();
     final List<String> warnings = new ArrayList<>();
     final PlaceStore places = new PlaceStore(Runnable::run, warnings::add);
+    final Set<Player> showingCoordinates = new HashSet<>();
     final Map map;
     int placeRefreshes;
 
@@ -39,7 +43,7 @@ final class TestBook {
             if (placesFolder != null) {
                 places.refresh(placesFolder, List.of("Rivendell", "Helms Deep"));
             }
-        }, () -> null, info::add, (message, error) -> errors.add(message), 3, 5);
+        }, () -> null, showingCoordinates::contains, info::add, (message, error) -> errors.add(message), 3, 5);
         map = new Map("The Red Book", book, book, context);
     }
 }

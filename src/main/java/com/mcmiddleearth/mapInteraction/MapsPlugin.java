@@ -115,7 +115,7 @@ public final class MapsPlugin extends AbstractPaperPlugin implements Listener {
     }
 
     private BookContext bookContext() {
-        return new BookContext(places, this::refreshPlaces, WarpItemMarker::pinItem,
+        return new BookContext(places, this::refreshPlaces, WarpItemMarker::pinItem, this::isShowCoordinates,
                 message -> getMcmeLogger().info(message),
                 (message, error) -> {
                     if (error == null) {

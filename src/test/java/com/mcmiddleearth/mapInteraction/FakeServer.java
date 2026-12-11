@@ -8,9 +8,18 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+import com.ticxo.modelengine.api.ModelEngineAPI;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
@@ -24,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 /**
@@ -39,6 +49,7 @@ public final class FakeServer {
         private final String type;
         private final UUID id = UUID.randomUUID();
         private final Map<String, Object> properties = new HashMap<>();
+        private Entity proxy;
         private Location location;
         private boolean persistent = true;
         private boolean removed;
@@ -54,6 +65,12 @@ public final class FakeServer {
 
         public boolean persistent() {
             return persistent;
+        }
+
+        /** The text of a text display, as plain text; empty for other entities. */
+        public String text() {
+            return properties.get("Text") instanceof Component text
+                    ? PlainTextComponentSerializer.plainText().serialize(text) : "";
         }
     }
 
@@ -76,6 +93,9 @@ public final class FakeServer {
     private final List<Task> tasks = new ArrayList<>();
     private final Map<Player, List<byte[]>> pluginMessages = new HashMap<>();
     private final Map<Player, List<String>> chat = new HashMap<>();
+    private final Map<Player, Location> eyes = new HashMap<>();
+    private final List<Player> near = new ArrayList<>();
+    private final List<Object> listeners = new ArrayList<>();
     private final World world;
     private final BukkitScheduler scheduler;
     private int forcedChunkLoads;
@@ -90,6 +110,7 @@ public final class FakeServer {
     /** Makes a new, empty fake server the one {@link Bukkit} answers with. */
     public static FakeServer install() {
         FakeServer fake = new FakeServer();
+        ModelEngineAPI.reset();
         Server server = proxy(Server.class, fake::server);
         try {
             Field field = Bukkit.class.getDeclaredField("server");
@@ -128,10 +149,11 @@ public final class FakeServer {
         return spawned.stream().filter(entity -> !entity.removed).toList();
     }
 
-    /** A player standing at the book of the hub. */
+    /** A player standing just behind the book of the hub, as players do to read it. */
     public Player player(String name) {
         UUID id = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        Location standing = new Location(world, 869.5, -29, 532.5, 90, 20);
+        Location standing = new Location(world, 868.6, -29, 532.5, 90, 20);
+        Location eye = standing.clone().add(0, 1.62, 0);
         List<byte[]> messages = new ArrayList<>();
         List<String> said = new ArrayList<>();
         Player player = proxy(Player.class, (p, m, a) -> switch (m.getName()) {
@@ -139,7 +161,7 @@ public final class FakeServer {
             case "getUniqueId" -> id;
             case "getWorld" -> world;
             case "getLocation" -> standing.clone();
-            case "getEyeLocation" -> standing.clone().add(0, 1.62, 0);
+            case "getEyeLocation" -> eye.clone();
             case "isOnline" -> true;
             case "sendPluginMessage" -> {
                 messages.add((byte[]) a[2]);
@@ -155,7 +177,59 @@ public final class FakeServer {
         });
         pluginMessages.put(player, messages);
         chat.put(player, said);
+        eyes.put(player, eye);
         return player;
+    }
+
+    /** Turns the player's eyes to this point. */
+    public void look(Player player, double x, double y, double z) {
+        Location eye = eyes.get(player);
+        eye.setDirection(new Vector(x, y, z).subtract(eye.toVector()));
+    }
+
+    /** The players that are near the book from now on; nobody if none are given. */
+    public void setNear(Player... players) {
+        near.clear();
+        near.addAll(List.of(players));
+    }
+
+    /** The player leaves the server: the quit event goes to every listener that was registered. */
+    public void quit(Player player) {
+        near.remove(player);
+        fire(new PlayerQuitEvent(player, Component.empty(), PlayerQuitEvent.QuitReason.DISCONNECTED));
+    }
+
+    /** Animations played by the models, as "model:animation", in order. */
+    public List<String> animations() {
+        return List.copyOf(ModelEngineAPI.PLAYED);
+    }
+
+    /** From now on, every model fails to load, as when ModelEngine has not got them; or none does. */
+    public void breakModels(boolean broken) {
+        ModelEngineAPI.BROKEN.clear();
+        if (broken) {
+            ModelEngineAPI.BROKEN.add("*");
+        }
+    }
+
+    /** From now on, this one model fails to load. */
+    public void breakModel(String name) {
+        ModelEngineAPI.BROKEN.add(name);
+    }
+
+    private void fire(Event event) {
+        for (Object listener : List.copyOf(listeners)) {
+            for (Method method : listener.getClass().getMethods()) {
+                if (method.isAnnotationPresent(EventHandler.class) && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isInstance(event)) {
+                    try {
+                        method.invoke(listener, event);
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e.getCause());
+                    }
+                }
+            }
+        }
     }
 
     /** Chat messages the plugin sent straight to this player, as plain text. */
@@ -191,7 +265,10 @@ public final class FakeServer {
             case "getWorld" -> world;
             case "getWorlds" -> List.of(world);
             case "getScheduler" -> scheduler;
-            case "getPluginManager" -> proxy(PluginManager.class, (p, m, a) -> null);
+            case "getPluginManager" -> proxy(PluginManager.class, (p, m, a) -> {
+                if (m.getName().equals("registerEvents")) listeners.add(a[0]);
+                return null;
+            });
             case "getCurrentTick" -> currentTick;
             case "getLogger" -> Logger.getLogger("FakeServer");
             case "getName", "getVersion", "getBukkitVersion", "getMinecraftVersion" -> "fake";
@@ -221,6 +298,15 @@ public final class FakeServer {
             case "loadChunk":
                 forcedChunkLoads++;
                 return true;
+            case "getNearbyEntitiesByType":
+                Class<?> wanted = (Class<?>) args[0];
+                return near.stream().filter(wanted::isInstance).toList();
+            case "rayTraceEntities":
+                Predicate<Entity> filter = null;
+                for (Object arg : args) {
+                    if (arg instanceof Predicate<?> predicate) filter = (Predicate<Entity>) predicate;
+                }
+                return rayTrace((Location) args[0], (Vector) args[1], ((Number) args[2]).doubleValue(), filter);
             case "spawnEntity":
                 return spawn(((EntityType) args[1]).getEntityClass(), (Location) args[0], null);
             case "spawn":
@@ -239,7 +325,7 @@ public final class FakeServer {
     private Entity spawn(Class<? extends Entity> type, Location location, Consumer<Entity> setup) {
         FakeEntity fake = new FakeEntity(type.getSimpleName(), location);
         spawned.add(fake);
-        Entity entity = proxy(type, (p, m, a) -> switch (m.getName()) {
+        Entity entity = fake.proxy = proxy(type, (p, m, a) -> switch (m.getName()) {
             case "setPersistent" -> {
                 fake.persistent = (Boolean) a[0];
                 yield null;
@@ -265,6 +351,28 @@ public final class FakeServer {
             setup.accept(entity);
         }
         return entity;
+    }
+
+    /** The nearest interaction box on the ray that passes the filter, as the server would find it. */
+    private RayTraceResult rayTrace(Location start, Vector direction, double distance, Predicate<Entity> filter) {
+        RayTraceResult nearest = null;
+        double best = Double.MAX_VALUE;
+        for (FakeEntity fake : spawned) {
+            if (fake.removed || !fake.type.equals("Interaction") || (filter != null && !filter.test(fake.proxy))) {
+                continue;
+            }
+            double width = fake.properties.get("InteractionWidth") instanceof Number n ? n.doubleValue() : 0;
+            double height = fake.properties.get("InteractionHeight") instanceof Number n ? n.doubleValue() : 0;
+            Location at = fake.location;
+            BoundingBox box = new BoundingBox(at.getX() - width / 2, at.getY(), at.getZ() - width / 2,
+                    at.getX() + width / 2, at.getY() + height, at.getZ() + width / 2);
+            RayTraceResult hit = box.rayTrace(start.toVector(), direction, distance);
+            if (hit != null && hit.getHitPosition().distanceSquared(start.toVector()) < best) {
+                best = hit.getHitPosition().distanceSquared(start.toVector());
+                nearest = new RayTraceResult(hit.getHitPosition(), fake.proxy, hit.getHitBlockFace());
+            }
+        }
+        return nearest;
     }
 
     /** Setters store a value that the matching getter then returns, as on a real entity. */
