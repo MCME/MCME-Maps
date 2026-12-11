@@ -73,6 +73,19 @@ class PlaceReaderTest {
     }
 
     @Test
+    void aFileTheYamlReaderRejectsIsSkipped() throws IOException {
+        publicWarp(folder, "rivendell.yml", "Rivendell");
+        // A YAML tag makes the reader throw an unchecked exception, not InvalidConfigurationException.
+        warp(folder, "tagged.yml", "Tagged", "PUBLIC", "world: world, x: !foo 1, y: 2, z: 3");
+
+        PlaceReader.Result result = PlaceReader.read(folder);
+
+        assertEquals(1, result.places().size());
+        assertEquals(1, result.problems().size(), result.problems().toString());
+        assertTrue(result.problems().getFirst().contains("tagged.yml"));
+    }
+
+    @Test
     void missingYawAndPitchAreZero() throws IOException {
         warp(folder, "bree.yml", "Bree", "PUBLIC", "world: world, x: 1, y: 2, z: 3");
 

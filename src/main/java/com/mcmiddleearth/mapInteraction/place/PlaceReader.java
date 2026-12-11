@@ -5,6 +5,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,6 +46,9 @@ public final class PlaceReader {
                     .filter(Files::isRegularFile)
                     .sorted(Comparator.comparing(file -> file.getFileName().toString()))
                     .toList();
+        } catch (UncheckedIOException e) {
+            // The listing is read lazily; a failure halfway is a folder that cannot be read.
+            throw e.getCause();
         }
         Map<String, Place> places = new HashMap<>();
         Map<String, String> fileOfKey = new HashMap<>();
@@ -64,7 +68,9 @@ public final class PlaceReader {
                 } else {
                     places.put(key, place);
                 }
-            } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
+            } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+                // RuntimeException too: the YAML reader throws unchecked exceptions for some files,
+                // such as one with a YAML tag. One bad file must not cost the book all its places.
                 problems.add(fileName + ": skipped, " + firstLine(e.getMessage()));
             }
         }

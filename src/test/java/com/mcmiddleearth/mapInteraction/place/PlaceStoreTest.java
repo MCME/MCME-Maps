@@ -122,6 +122,19 @@ class PlaceStoreTest {
     }
 
     @Test
+    void aFileTheYamlReaderRejectsDoesNotEmptyTheBook() throws IOException {
+        Path folder = root.resolve("places");
+        publicWarp(folder, "rivendell.yml", "Rivendell");
+        WarpFiles.warp(folder, "tagged.yml", "Tagged", "PUBLIC", "world: world, x: !foo 1, y: 2, z: 3");
+
+        store.refresh(folder, List.of("Rivendell"));
+
+        assertTrue(store.find("Rivendell").isPresent());
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.getFirst().contains("tagged.yml"));
+    }
+
+    @Test
     void aRenamedWarpIsFoundUnderItsNewNameAtTheNextRefresh() throws IOException {
         Path folder = root.resolve("places");
         Path file = publicWarp(folder, "bree.yml", "Bree");

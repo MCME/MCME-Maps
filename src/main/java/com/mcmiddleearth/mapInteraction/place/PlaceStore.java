@@ -49,7 +49,7 @@ public final class PlaceStore {
                 } else {
                     places = result.places();
                 }
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 warnOnce("Cannot read the places folder " + folder + " (" + e.getClass().getSimpleName()
                         + "): the book keeps the places it had.");
             }
