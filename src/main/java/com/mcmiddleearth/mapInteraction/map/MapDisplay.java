@@ -24,6 +24,7 @@ public class MapDisplay implements Listener {
     private final Map map;
     private final HashMap<Player, TextDisplay> coordEntities = new HashMap<>();
     private final HashMap<Player, Marker> markers = new HashMap<>();
+    private final Hint hint = new Hint();
     private final BukkitTask task;
 
     public MapDisplay(Map map) {
@@ -59,6 +60,8 @@ public class MapDisplay implements Listener {
             Map.RayTraceTarget rayTraceTarget = map.getRayTraceTarget(player);
             Position position = rayTraceTarget.position();
             Marker marker = rayTraceTarget.marker();
+            // While the book is closed, the only thing a player can point at is the book itself.
+            hint.update(player, marker != null && map.getCurrentPage() < 0);
             if (marker != null) {
                 Marker lastMarker = markers.get(player);
                 if (lastMarker != marker) {
@@ -71,7 +74,7 @@ public class MapDisplay implements Listener {
             } else {
                 hideMarker(player);
             }
-            if (MapsPlugin.getPlugin().isShowCoordinates(player)) {
+            if (map.getContext().showsCoordinates().test(player)) {
                 TextDisplay entity = coordEntities.get(player);
                 if (position != null) {
                     Location entityPosition = new Location(player.getWorld(), position.getWorldX(),
@@ -107,6 +110,7 @@ public class MapDisplay implements Listener {
             }
         } else {
             hideMarker(player);
+            hint.update(player, false);
         }
     }
 
@@ -121,7 +125,8 @@ public class MapDisplay implements Listener {
     @EventHandler
     public void playerLeave(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        Entity entity = coordEntities.get(player);
+        hint.forget(player);
+        Entity entity = coordEntities.remove(player);
         if(entity != null) {
             entity.remove();
         }

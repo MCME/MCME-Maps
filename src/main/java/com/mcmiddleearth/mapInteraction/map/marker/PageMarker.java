@@ -21,7 +21,7 @@ public class PageMarker extends TextMarker {
 
     @Override
     public void handleInteract(Player player) {
-        getMap().loadPage(targetPage);
+        getMap().showPage(targetPage, player);
     }
 
 }

@@ -1,0 +1,70 @@
+# The Red Book as on the hub, with two small test pages.
+maps:
+  The Red Book:
+    world: newplayer
+    world_coordinates:
+      y: -28.99
+      pos1:
+        x: 862.456
+        z: 530.511
+      pos2:
+        x: 866.471
+        z: 534.444
+    rotation: LEFT_90
+    marker_radius: 0.4
+    warp_visualizer_radius: 0.16
+    activation_coordinates:
+      pos1:
+        x: 867.08
+        y: -29.14
+        z: 532.2
+      pos2:
+        x: 868
+        y: -28.86
+        z: 532.8
+    next_coordinates:
+      pos1:
+        x: 867.4
+        y: -29.1
+        z: 532.15
+      pos2:
+        x: 867.75
+        y: -28.9
+        z: 532.25
+    previous_coordinates:
+      pos1:
+        x: 867.4
+        y: -29.1
+        z: 532.75
+      pos2:
+        x: 867.75
+        y: -28.9
+        z: 532.85
+    pages:
+      One:
+        no: 1
+        map_coordinates:
+          pos1:
+            x: 0
+            z: 0
+          pos2:
+            x: 1000
+            z: 1000
+        links:
+          Two:
+            x: 500
+            z: 500
+        warps:
+          Rivendell: {}
+          Helms Deep: {}
+      Two:
+        no: 2
+        map_coordinates:
+          pos1:
+            x: 0
+            z: 0
+          pos2:
+            x: 1000
+            z: 1000
+        links: {}
+        warps: {}

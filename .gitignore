@@ -1,0 +1,20 @@
+# Build output
+target/
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+*.iml
+
+# Claude Code / superpowers / AI working docs - internal-only, never commit
+CLAUDE.md
+.claude/
+docs/superpowers/
+IMPROVEMENT_PLAN.md
+AUDIT.md
+audit.md
+AUDIT_LOG.md
+AUDIT-REMEDIATION-PLAN.md
+Audit-*.html
+BRAINSTORM-*.md
+.superpowers/

@@ -7,15 +7,16 @@ import com.ticxo.modelengine.api.model.ModeledEntity;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
+import java.util.function.Consumer;
 
 public class ModelMarker implements Marker {
 
     Interaction entity;
     ModeledEntity animationEntity;
     ActiveModel animationModel;
-    Runnable handler;
+    Consumer<Player> handler;
 
-    public ModelMarker(Interaction entity, String model, Transformation.Rotation rotation, Runnable handler) {
+    public ModelMarker(Interaction entity, String model, Transformation.Rotation rotation, Consumer<Player> handler) {
         this.entity = entity.getWorld().spawn(entity.getLocation(), Interaction.class,
                 spawned -> spawned.setPersistent(false));
         this.entity.setInteractionWidth(entity.getInteractionWidth());
@@ -26,9 +27,18 @@ public class ModelMarker implements Marker {
             case TURN_180 -> this.entity.setRotation(180,0);
         }
 
-        animationEntity = ModelEngineAPI.createModeledEntity(this.entity);
-        animationModel = ModelEngineAPI.createActiveModel(ModelEngineAPI.getBlueprint(model));
-        animationEntity.addModel(animationModel, true);
+        try {
+            animationEntity = ModelEngineAPI.createModeledEntity(this.entity);
+            animationModel = ModelEngineAPI.createActiveModel(ModelEngineAPI.getBlueprint(model));
+            animationEntity.addModel(animationModel, true);
+        } catch (RuntimeException e) {
+            // The map cannot remove what it never got back: remove it here, then let the map clean up.
+            if (animationEntity != null) {
+                animationEntity.markRemoved();
+            }
+            this.entity.remove();
+            throw e;
+        }
 
         this.entity.setGlowing(true);
         this.entity.setVisibleByDefault(false);
@@ -43,7 +53,7 @@ public class ModelMarker implements Marker {
     @Override
     public void handleInteract(Player player) {
         if(handler!=null) {
-            handler.run();
+            handler.accept(player);
         }
     }
 
