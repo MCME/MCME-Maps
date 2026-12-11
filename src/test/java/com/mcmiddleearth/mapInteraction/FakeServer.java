@@ -7,6 +7,7 @@ import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
@@ -16,8 +17,10 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -35,6 +38,7 @@ public final class FakeServer {
     public static final class FakeEntity {
         private final String type;
         private final UUID id = UUID.randomUUID();
+        private final Map<String, Object> properties = new HashMap<>();
         private Location location;
         private boolean persistent = true;
         private boolean removed;
@@ -70,6 +74,7 @@ public final class FakeServer {
     private final List<FakeEntity> spawned = new ArrayList<>();
     private final Set<Long> loadedChunks = new HashSet<>();
     private final List<Task> tasks = new ArrayList<>();
+    private final Map<Player, List<byte[]>> pluginMessages = new HashMap<>();
     private final World world;
     private final BukkitScheduler scheduler;
     private int forcedChunkLoads;
@@ -120,6 +125,33 @@ public final class FakeServer {
     /** Entities that were spawned and not removed. */
     public List<FakeEntity> left() {
         return spawned.stream().filter(entity -> !entity.removed).toList();
+    }
+
+    /** A player standing at the book of the hub. */
+    public Player player(String name) {
+        UUID id = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Location standing = new Location(world, 869.5, -29, 532.5, 90, 20);
+        List<byte[]> messages = new ArrayList<>();
+        Player player = proxy(Player.class, (p, m, a) -> switch (m.getName()) {
+            case "getName" -> name;
+            case "getUniqueId" -> id;
+            case "getWorld" -> world;
+            case "getLocation" -> standing.clone();
+            case "getEyeLocation" -> standing.clone().add(0, 1.62, 0);
+            case "isOnline" -> true;
+            case "sendPluginMessage" -> {
+                messages.add((byte[]) a[2]);
+                yield null;
+            }
+            default -> null;
+        });
+        pluginMessages.put(player, messages);
+        return player;
+    }
+
+    /** What the plugin sent through this player to the proxy, such as MCME-Connect's teleports. */
+    public List<byte[]> pluginMessages(Player player) {
+        return pluginMessages.get(player);
     }
 
     /** Runs the server for this many ticks: every scheduled task that becomes due runs. */
@@ -213,12 +245,30 @@ public final class FakeServer {
                 if (a[0] instanceof Location to) fake.location = to.clone();
                 yield true;
             }
-            default -> null;
+            default -> property(fake.properties, m.getName(), a);
         });
         if (setup != null) {
             setup.accept(entity);
         }
         return entity;
+    }
+
+    /** Setters store a value that the matching getter then returns, as on a real entity. */
+    private static Object property(Map<String, Object> properties, String method, Object[] args) {
+        if (method.equals("text")) {
+            method = args.length == 1 ? "setText" : "getText";
+        }
+        if (method.startsWith("set") && args.length == 1) {
+            properties.put(method.substring(3), args[0]);
+            return null;
+        }
+        if (method.startsWith("get") && args.length == 0) {
+            return properties.get(method.substring(3));
+        }
+        if (method.startsWith("is") && args.length == 0) {
+            return properties.get(method.substring(2));
+        }
+        return null;
     }
 
     private Chunk forceLoad(Location location) {

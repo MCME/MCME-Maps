@@ -1,158 +1,164 @@
-myWarp_Database:
-  user: xxx
-  password: xxx
-  dbName: xxx
-  ip: localhost
-  port: 3306
+# MCME-Maps: the Red Book on the hub.
+
+# The folder with the public warps of MCME-Warps, one .yml file per warp. Relative to this
+# plugin's folder, or an absolute path. On the hub it is a read-only link to
+# plugins/mcme-warps-velocity/warps/world/world/ of the proxy. Never link warps/ as a whole:
+# it holds the private warps of players.
+places_folder: places
+
+# After a player clicks a place: seconds until the title with the way back shows on the other
+# server, and seconds until the clickable link to the map room shows in chat.
+return_message:
+  title_delay: 3
+  chat_delay: 5
+
 maps:
   The Red Book:
-    world: hub
+    world: newplayer
     world_coordinates:
-      y: -32
+      y: -28.99
       pos1:
-        x: -4077
-        z: -4338
+        x: 862.456
+        z: 530.511
       pos2:
-        x: -4073
-        z: -4335
-    marker_radius: 0.1
+        x: 866.471
+        z: 534.444
     rotation: LEFT_90
+    marker_radius: 0.4
+    warp_visualizer_radius: 0.16
     activation_coordinates:
       pos1:
-        x: -4077
-        y: -60
-        z: -4338
+        x: 867.08
+        y: -29.14
+        z: 532.2
       pos2:
-        x: -4073
-        y: -60
-        z: -4335
+        x: 868
+        y: -28.86
+        z: 532.8
     next_coordinates:
       pos1:
-        x: -4077
-        y: -60
-        z: -4338
+        x: 867.4
+        y: -29.1
+        z: 532.15
       pos2:
-        x: -4073
-        y: -60
-        z: -4335
+        x: 867.75
+        y: -28.9
+        z: 532.25
     previous_coordinates:
       pos1:
-        x: -4077
-        y: -60
-        z: -4338
+        x: 867.4
+        y: -29.1
+        z: 532.75
       pos2:
-        x: -4073
-        y: -60
-        z: -4335
+        x: 867.75
+        y: -28.9
+        z: 532.85
     pages:
       The Shire:
         no: 1
         padding:
-          left: 0.5
-          top: 0
-          right: 0.5
-          bottom: 0
+            left: 0
+            top: 0
+            right: 0
+            bottom: 0
         map_coordinates:
           pos1:
-            x: -5000
-            z: -5000
+            x: -5149
+            z: -5300
           pos2:
-            x: -3000
-            z: -3500
-        links:
-          West of Middle-earth:
-            x: -5000
-            z: -3500
-          Gondor:
-            x: -3500
-            z: -3500
+            x: -3386
+            z: -3517
         warps:
-          Hobbiton: {}
-          Tuckborrough: {}
-          Brandy Hall: {}
-          Waymoot: {}
-          Frogmorton: {}
+          Bag End: {}
           Nobottle: {}
-          Overhill: {}
-          Willowbottom: {}
-          Whitfurrows: {}
-      Gondor:
-        no: 3
-        map_coordinates:
-          pos1:
-            x: 2000
-            z: 500
-          pos2:
-            x: 12000
-            z: 6500
-        links:
-          West of Middle-earth:
-            x: 2000
-            z: 6500
-          The Shire:
-            x: 3000
-            z: 500
-        warps:
-          Edoras: {}
-          Erech: {}
-          Calembel: {}
-          Linhir: {}
-          Ethring: {}
-          Pelargir: {}
-          Cair Andros: {}
-          Minas Morgul: {}
-          Black Gate: {}
-          Falls of Rauros: {}
-          Minas Tirith:
-            message:
-            radius: 200
-            priority: 10
-      West of Middle-earth:
+#            message:
+#            radius: 0.63
+#            priority: 10
+          Bywater: {}
+          Farmer Maggot: {}
+          Longbottom: {}
+      EastEriador:
         no: 2
         map_coordinates:
           pos1:
-            x: -12000
-            z: -1200
+            x: -2990
+            z: -6500
           pos2:
-            x: 17000
-            z: 14500
-        links:
-          The Shire:
-            x: -10000
-            z: -1200
-          Gondor:
-            x: 15000
-            z: 14500
+            x: 2340
+            z: -1125
+        links: {}
+#          West of Middle-earth:
+#            x: 2000
+#            z: 6500
+#          The Shire:
+#            x: 3000
+#            z: 500
         warps:
           Fornost: {}
-          Rivendell: {}
-          Hobbiton: {}
-          Mithlond: {}
+          Bree: {}
+          Weathertop: {}
+          Trollshaws: {}
           Tharbad: {}
-          Isengard: {}
-          Helm's Deep: {}
-          Dol Amroth: {}
-          Lothlorien: {}
+          Ost-in-Edhil: {}
+#            message:
+#            radius: 0.23
+#            priority: 10
+      Misties:
+        no: 3
+        map_coordinates:
+          pos1:
+            x: 1840
+            z: -4820
+          pos2:
+            x: 5320
+            z: -1290
+        links: {}
+        warps:
+          Rivendell: {}
+          Gladden Pass: {}
           Moria West Gate: {}
+          Moria East Gate: {}
+          Lothlorien: {}
+#            message:
+#            radius: 0.63
+#            priority: 10
+      Rohan:
+        no: 4
+        map_coordinates:
+          pos1:
+            x: 650
+            z: -1280
+          pos2:
+            x: 4380
+            z: 2515
+        links: {}
+        warps:
+          Edoras: {}
+          Isengard: {}
+          Helms Deep: {}
+          Fangorn Forest: {}
+          Dunharrow: {}
+      EastGondor:
+        no: 5
+        map_coordinates:
+          pos1:
+            x: 5920
+            z: 300
+          pos2:
+            x: 11530
+            z: 5980
+        links: {}
+#          The Shire:
+#            x: -10000
+#            z: -12000
+#          Gondor:
+#            x: 12000
+#            z: 14500
+        warps:
           Pelargir: {}
-          Minas Tirith:
-            message:
-            radius: 200
-            priority: 10
-          Falls of Rauros:
-            message:
+          Argonath: {}
+          Minas Tirith: {}
+          Osgiliath: {}
+          Minas Morgul: {}
+          Mount Doom: {}
           Black Gate: {}
-  The Thain's Book:
-    copy of: The Red Book
-    world: world
-    world_coordinates:
-      y: -32
-      pos1:
-        x: -4087
-        z: -4338
-      pos2:
-        x: -4083
-        z: -4335
-
-
-    

@@ -7,14 +7,16 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public class MapManager {
 
     private final HashMap<String, Map> maps = new HashMap<>();
     private BukkitTask task;
 
-    public MapManager() {
-        createMaps();
+    public MapManager(ConfigurationSection mapsConfig, BookContext context) {
+        createMaps(mapsConfig, context);
         startTask();
     }
 
@@ -39,8 +41,7 @@ public class MapManager {
         });
     }
 
-    private void createMaps() {
-        ConfigurationSection mapsConfig = MapsPlugin.getInstance().getConfig().getConfigurationSection("maps");
+    private void createMaps(ConfigurationSection mapsConfig, BookContext context) {
         if(mapsConfig != null) {
             for(String mapName : mapsConfig.getKeys(false)) {
                 ConfigurationSection mapConfig = mapsConfig.getConfigurationSection(mapName);
@@ -53,20 +54,41 @@ public class MapManager {
                             mapConfig = copyConfig;
                         }
                     }
-                    maps.put(mapName, new Map(mapConfig, worldConfig));
+                    maps.put(mapName, new Map(mapName, mapConfig, worldConfig, context));
                 }
             }
         } else {
-            MapsPlugin.getInstance().getMcmeLogger().warn("No maps section inf config.yml found. There will be no maps.");
+            context.error().accept("No maps section in config.yml found. There will be no maps.", null);
         }
     }
 
-    public void reload() {
+    /** Takes down every map and makes them again from the config, which the plugin has reloaded. */
+    public void reload(ConfigurationSection mapsConfig, BookContext context) {
         disable();
         maps.clear();
-        MapsPlugin.getInstance().reloadConfig();
-        createMaps();
+        createMaps(mapsConfig, context);
         startTask();
+    }
+
+    /** Every place name on every page of every map, as the places that should have a warp. */
+    public static Set<String> placeNames(ConfigurationSection mapsConfig) {
+        Set<String> names = new LinkedHashSet<>();
+        if (mapsConfig == null) {
+            return names;
+        }
+        for (String mapName : mapsConfig.getKeys(false)) {
+            ConfigurationSection pages = mapsConfig.getConfigurationSection(mapName + ".pages");
+            if (pages == null) {
+                continue;
+            }
+            for (String page : pages.getKeys(false)) {
+                ConfigurationSection warps = pages.getConfigurationSection(page + ".warps");
+                if (warps != null) {
+                    names.addAll(warps.getKeys(false));
+                }
+            }
+        }
+        return names;
     }
 
     public void disable() {

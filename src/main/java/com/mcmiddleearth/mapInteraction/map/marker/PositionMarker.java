@@ -2,7 +2,6 @@ package com.mcmiddleearth.mapInteraction.map.marker;
 
 import com.mcmiddleearth.mapInteraction.map.Map;
 import com.mcmiddleearth.mapInteraction.map.Position;
-import com.mcmiddleearth.mapInteraction.warp.WarpData;
 
 public abstract class PositionMarker implements Marker {
 
@@ -40,8 +39,5 @@ public abstract class PositionMarker implements Marker {
         return map;
     }
 
-    protected static Position createPosition(Map map, WarpData warpData) {
-        return new Position(map).setMapPosition(warpData.getPosition().getX(), warpData.getPosition().getZ());
-    }
 
 }

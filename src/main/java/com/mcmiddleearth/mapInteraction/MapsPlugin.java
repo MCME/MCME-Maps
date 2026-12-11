@@ -2,7 +2,10 @@ package com.mcmiddleearth.mapInteraction;
 
 import com.mcmiddleearth.base.bukkit.AbstractPaperPlugin;
 import com.mcmiddleearth.base.core.message.Message;
+import com.mcmiddleearth.mapInteraction.map.BookContext;
 import com.mcmiddleearth.mapInteraction.map.MapManager;
+import com.mcmiddleearth.mapInteraction.map.marker.WarpItemMarker;
+import com.mcmiddleearth.mapInteraction.place.PlaceStore;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.ticxo.modelengine.api.events.ModelRegistrationEvent;
 import com.ticxo.modelengine.api.generator.ModelGenerator;
@@ -20,6 +23,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.plugin.Plugin;
 
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +33,8 @@ public final class MapsPlugin extends AbstractPaperPlugin implements Listener {
     private static MapsPlugin plugin;
 
     private MapManager mapManager;
+
+    private PlaceStore places;
 
     private final Set<UUID> showCoordinates = new HashSet<>();
 
@@ -41,6 +47,9 @@ public final class MapsPlugin extends AbstractPaperPlugin implements Listener {
     public void enable() {
         plugin = this;
         saveDefaultConfig();
+        places = new PlaceStore(task -> Bukkit.getScheduler().runTaskAsynchronously(this, task),
+                message -> getMcmeLogger().warn(message));
+        refreshPlaces();
         Bukkit.getPluginManager().registerEvents(this, this);
         //Bukkit.getPluginManager().registerEvents(new AnimationListener(), this);
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands
@@ -64,7 +73,7 @@ public final class MapsPlugin extends AbstractPaperPlugin implements Listener {
                 .then(Commands.literal("reload")
                         .requires(source -> source.getSender().hasPermission("mcmemaps.manager"))
                         .executes(context -> {
-                            mapManager.reload();
+                            reload();
                             return 0;
                         }))
                 .then(Commands.literal("cleanup")
@@ -90,10 +99,44 @@ public final class MapsPlugin extends AbstractPaperPlugin implements Listener {
                     mapManager.disable();
                 }
                 this.getMcmeLogger().info("Loading maps...");
-                mapManager = new MapManager();
+                mapManager = new MapManager(getConfig().getConfigurationSection("maps"), bookContext());
                 this.getMcmeLogger().info("Finished map loading.");
             },600);
         }
+    }
+
+    private void reload() {
+        reloadConfig();
+        places.forgetWarnings();
+        refreshPlaces();
+        if(mapManager != null) {
+            mapManager.reload(getConfig().getConfigurationSection("maps"), bookContext());
+        }
+    }
+
+    private BookContext bookContext() {
+        return new BookContext(places, this::refreshPlaces, WarpItemMarker::pinItem,
+                message -> getMcmeLogger().info(message),
+                (message, error) -> {
+                    if (error == null) {
+                        getMcmeLogger().warn(message);
+                    } else {
+                        getMcmeLogger().error(message, error);
+                    }
+                },
+                getConfig().getInt("return_message.title_delay", 3),
+                getConfig().getInt("return_message.chat_delay", 5));
+    }
+
+    /** Reads the places again in the background, from the folder in the config. */
+    private void refreshPlaces() {
+        places.refresh(placesFolder(), MapManager.placeNames(getConfig().getConfigurationSection("maps")));
+    }
+
+    /** {@code places_folder} in the config: absolute, or relative to the plugin's folder. */
+    private Path placesFolder() {
+        Path configured = Path.of(getConfig().getString("places_folder", "places"));
+        return configured.isAbsolute() ? configured : getDataFolder().toPath().resolve(configured);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

@@ -2,11 +2,13 @@ package com.mcmiddleearth.mapInteraction.map.marker;
 
 import com.mcmiddleearth.connect.util.ConnectUtil;
 import com.mcmiddleearth.mapInteraction.map.Map;
-import com.mcmiddleearth.mapInteraction.warp.WarpData;
+import com.mcmiddleearth.mapInteraction.map.Position;
+import com.mcmiddleearth.mapInteraction.place.Place;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
@@ -18,18 +20,19 @@ import org.joml.Vector3f;
 
 public class WarpItemMarker extends ItemMarker {
 
-    private final WarpData warpData;
+    private final Place place;
 
-    public WarpItemMarker(Map map, WarpData warpData, Float visualizerRadius) {
-        super(map, createPosition(map, warpData), getItem(),
+    public WarpItemMarker(Map map, Place place, ItemStack pin, float visualizerRadius) {
+        super(map, new Position(map).setMapPosition(place.x(), place.z()), pin,
                 new Transformation(new Vector3f(),
                 new Quaternionf(),//.rotateX((float)Math.toRadians(90)),
                 new Vector3f(visualizerRadius),
                 new Quaternionf()));
-        this.warpData = warpData;
+        this.place = place;
     }
 
-    private static ItemStack getItem() {
+    /** The pin that marks a place: a glass pane drawn by the resource pack. */
+    public static ItemStack pinItem() {
         ItemStack item = new ItemStack(Material.PINK_STAINED_GLASS_PANE);
         ItemMeta meta = item.getItemMeta();
         meta.setCustomModelData(1);
@@ -39,9 +42,11 @@ public class WarpItemMarker extends ItemMarker {
 
     @Override
     public void handleInteract(Player player) {
-        ConnectUtil.teleportPlayer(player, "world", "world", warpData.getLocation());
+        // MCME-Connect only sends the numbers of the location; the world goes by name.
+        ConnectUtil.teleportPlayer(player, place.server(), place.world(),
+                new Location(null, place.x(), place.y(), place.z(), place.yaw(), place.pitch()));
         player.sendMessage(Component.text("Welcome to '").color(NamedTextColor.AQUA)
-                   . append(Component.text(warpData.getName()).color(NamedTextColor.GREEN))
+                   . append(Component.text(place.name()).color(NamedTextColor.GREEN))
                     .append(Component.text("', "+player.getName()+".").color(NamedTextColor.AQUA))
                     .append(Component.newline())
                     .append(Component.text("Click "))

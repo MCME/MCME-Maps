@@ -1,15 +1,10 @@
 package com.mcmiddleearth.mapInteraction.map;
 
 import com.mcmiddleearth.mapInteraction.FakeServer;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,11 +18,9 @@ class MapLoadingTest {
 
     @BeforeEach
     void setUp() {
-        server = FakeServer.install();
-        ConfigurationSection book = YamlConfiguration.loadConfiguration(new InputStreamReader(
-                Objects.requireNonNull(getClass().getResourceAsStream("/book.yml")), StandardCharsets.UTF_8))
-                .getConfigurationSection("maps.The Red Book");
-        map = new Map(book, book);
+        TestBook book = new TestBook();
+        server = book.server;
+        map = book.map;
     }
 
     @Test

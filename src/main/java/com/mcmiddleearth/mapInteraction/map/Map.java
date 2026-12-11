@@ -2,8 +2,6 @@ package com.mcmiddleearth.mapInteraction.map;
 
 import com.mcmiddleearth.mapInteraction.MapsPlugin;
 import com.mcmiddleearth.mapInteraction.map.marker.*;
-import com.mcmiddleearth.mapInteraction.warp.MyWarpDBConnector;
-import com.mcmiddleearth.mapInteraction.warp.WarpData;
 import com.ticxo.modelengine.api.ModelEngineAPI;
 import com.ticxo.modelengine.api.model.ActiveModel;
 import com.ticxo.modelengine.api.model.ModeledEntity;
@@ -21,11 +19,12 @@ import org.bukkit.util.RayTraceResult;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 public class Map {
 
+    private final String name;
     private final ConfigurationSection mapConfig, worldConfig;
+    private final BookContext context;
 
     private Interaction mapEntity;
     private Interaction activationEntity, activationModelEntity, previousPageEntity, nextPageEntity,
@@ -53,8 +52,10 @@ public class Map {
 
     private MapDisplay listener;
 
-    public Map(ConfigurationSection mapConfig, ConfigurationSection worldConfig) {
+    public Map(String name, ConfigurationSection mapConfig, ConfigurationSection worldConfig, BookContext context) {
         loaded = false;
+        this.name = name;
+        this.context = context;
         this.mapConfig = mapConfig;
         this.worldConfig = worldConfig;
         activationRadius = worldConfig.getDouble("activationRange",10);
@@ -99,6 +100,7 @@ public class Map {
     }
 
     public void loadMap() {
+        context.refreshPlaces().run();
         ConfigurationSection activationSection = worldConfig.getConfigurationSection("activation_coordinates");
         if (activationSection != null) {
 
@@ -144,7 +146,7 @@ public class Map {
 
             loaded = true;
         } else {
-            MapsPlugin.getInstance().getMcmeLogger().warn("Invalid map configuration.");
+            context.error().accept("Invalid map configuration of " + name + ": no activation_coordinates.", null);
         }
     }
 
@@ -229,32 +231,23 @@ public class Map {
                     }
                 }
             }
-            MapsPlugin.getInstance().getTask(() -> {
-                MyWarpDBConnector dbConnector = new MyWarpDBConnector();
-                try {
-                    ConfigurationSection warpSection = pageConfig.getConfigurationSection("warps");
-                    assert warpSection != null;
-                    //Logger.getGlobal().info("warps: " + warpSection.getKeys(false).size());
-                    for (String warpName : warpSection.getKeys(false)) {
-                        //Logger.getGlobal().info("Warp name: " + warpName);
-                        ConfigurationSection section = warpSection.getConfigurationSection(warpName);
-                        WarpData warp = dbConnector.getWarp(warpName);
-                        if (warp != null) {
-                            WarpItemMarker marker = new WarpItemMarker(this, warp,
-                                                      (float) mapConfig.getDouble("warp_visualizer_radius", 0.1));
-                            mapMarkerSet.add(marker);
-                            if (section != null) {
-                                marker.setPriority(section.getInt("priority", 0));
-                                marker.setRadius(getMarkerRadius(section));
-                            }
+            ConfigurationSection warpSection = pageConfig.getConfigurationSection("warps");
+            if (warpSection != null) {
+                float visualizerRadius = (float) mapConfig.getDouble("warp_visualizer_radius", 0.1);
+                for (String placeName : warpSection.getKeys(false)) {
+                    // Only looks in memory: the places were read in the background when the map loaded.
+                    context.places().find(placeName).ifPresent(place -> {
+                        WarpItemMarker marker = new WarpItemMarker(this, place, context.pinItem().get(),
+                                                                   visualizerRadius);
+                        mapMarkerSet.add(marker);
+                        ConfigurationSection section = warpSection.getConfigurationSection(placeName);
+                        if (section != null) {
+                            marker.setPriority(section.getInt("priority", 0));
+                            marker.setRadius(getMarkerRadius(section));
                         }
-                    }
-                } catch (Exception ex) {
-                    MapsPlugin.getInstance().getMcmeLogger().error("Error while loading warps. ", ex);
-                } finally {
-                    dbConnector.disconnect();
+                    });
                 }
-            }).schedule(0, TimeUnit.SECONDS);
+            }
         }
     }
 
@@ -335,6 +328,14 @@ public class Map {
         if(activationMarker != null) {
             activationMarker.remove();
         }
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public BookContext getContext() {
+        return context;
     }
 
     public Transformation getTransformation() {
