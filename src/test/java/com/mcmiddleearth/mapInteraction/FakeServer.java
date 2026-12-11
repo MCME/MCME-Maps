@@ -96,6 +96,8 @@ public final class FakeServer {
     private final Map<Player, Location> eyes = new HashMap<>();
     private final List<Player> near = new ArrayList<>();
     private final List<Object> listeners = new ArrayList<>();
+    private final Map<Player, List<String>> actionBars = new HashMap<>();
+    private final List<String> sounds = new ArrayList<>();
     private final World world;
     private final BukkitScheduler scheduler;
     private int forcedChunkLoads;
@@ -156,6 +158,7 @@ public final class FakeServer {
         Location eye = standing.clone().add(0, 1.62, 0);
         List<byte[]> messages = new ArrayList<>();
         List<String> said = new ArrayList<>();
+        List<String> bars = new ArrayList<>();
         Player player = proxy(Player.class, (p, m, a) -> switch (m.getName()) {
             case "getName" -> name;
             case "getUniqueId" -> id;
@@ -165,6 +168,11 @@ public final class FakeServer {
             case "isOnline" -> true;
             case "sendPluginMessage" -> {
                 messages.add((byte[]) a[2]);
+                yield null;
+            }
+            case "sendActionBar" -> {
+                bars.add(a[0] instanceof Component component
+                        ? PlainTextComponentSerializer.plainText().serialize(component) : String.valueOf(a[0]));
                 yield null;
             }
             case "sendMessage" -> {
@@ -177,8 +185,19 @@ public final class FakeServer {
         });
         pluginMessages.put(player, messages);
         chat.put(player, said);
+        actionBars.put(player, bars);
         eyes.put(player, eye);
         return player;
+    }
+
+    /** What the action bar of this player showed, as plain text, in order. */
+    public List<String> actionBars(Player player) {
+        return actionBars.get(player);
+    }
+
+    /** The sounds played in the world, by name, in order. */
+    public List<String> sounds() {
+        return List.copyOf(sounds);
     }
 
     /** Turns the player's eyes to this point. */
@@ -298,6 +317,9 @@ public final class FakeServer {
             case "loadChunk":
                 forcedChunkLoads++;
                 return true;
+            case "playSound":
+                if (args.length > 1 && args[1] instanceof String sound) sounds.add(sound);
+                return null;
             case "getNearbyEntitiesByType":
                 Class<?> wanted = (Class<?>) args[0];
                 return near.stream().filter(wanted::isInstance).toList();

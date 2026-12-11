@@ -188,6 +188,8 @@ public class Map {
         nextMarker.open();
         previousMarker.open();
         setPage(0);
+        BookSound.OPEN.play(getCenter());
+        context.info().accept(UsageLog.opened(name, player.getName()));
     }
 
     /** Turns the open book to a page: the picture and its markers. Does nothing while it is closed. */
@@ -198,6 +200,8 @@ public class Map {
         mapAnimationModel.getAnimationHandler().forceStopAnimation("page" + currentPage);
         setPage(page);
         mapAnimationModel.getAnimationHandler().playAnimation("page" + page, 0, 2, 1, true);
+        BookSound.TURN.play(getCenter());
+        context.info().accept(UsageLog.page(name, pages.get(page), player.getName()));
     }
 
     public void showPage(String page, Player player) {
@@ -225,6 +229,7 @@ public class Map {
         generation++;
         mapAnimationModel.getAnimationHandler().forceStopAllAnimations();
         showClosed();
+        BookSound.CLOSE.play(getCenter());
     }
 
     private void showClosed() {

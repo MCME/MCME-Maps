@@ -4,6 +4,7 @@ import com.mcmiddleearth.connect.util.ConnectUtil;
 import com.mcmiddleearth.mapInteraction.map.BookContext;
 import com.mcmiddleearth.mapInteraction.map.Map;
 import com.mcmiddleearth.mapInteraction.map.Position;
+import com.mcmiddleearth.mapInteraction.map.UsageLog;
 import com.mcmiddleearth.mapInteraction.message.ReturnMessage;
 import com.mcmiddleearth.mapInteraction.place.Place;
 import org.bukkit.Location;
@@ -43,6 +44,7 @@ public class WarpItemMarker extends ItemMarker {
         // The way back goes ahead to the proxy first; it shows on the other server after a delay,
         // below the join messages. A chat line sent here would be buried by them.
         BookContext context = getMap().getContext();
+        context.info().accept(UsageLog.travelled(getMap().getName(), place.name(), player.getName()));
         ReturnMessage.send(player, place, context.titleDelay(), context.chatDelay());
         // MCME-Connect only sends the numbers of the location; the world goes by name.
         ConnectUtil.teleportPlayer(player, place.server(), place.world(),
